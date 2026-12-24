@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trace-studio"
+version = "1.1.0"
+description = "TRACE scientific replay comparison studio"
+requires-python = ">=3.12"
+dependencies = ["PySide6", "numpy", "scipy", "opencv-python-headless", "pyqtgraph", "PyYAML", "moderngl", "py7zr"]
+
+[project.scripts]
+trace-studio = "trace_studio.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["trace_studio*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

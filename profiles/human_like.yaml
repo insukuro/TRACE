@@ -1,0 +1,9 @@
+reaction_ms: 200
+jitter_ms: 25
+vmax_deg_s: 500
+amax_deg_s2: 5000
+end_noise_deg: 0.15
+correction_ms: 80
+seed: 42
+shot_min_interval_ms: 100
+tracking_loss_ms: 150
