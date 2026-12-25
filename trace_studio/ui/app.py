@@ -6,12 +6,12 @@ from bisect import bisect_left, bisect_right
 from collections import deque
 import cv2
 import numpy as np
-from PySide6.QtCore import Qt, QThread, Signal, QTimer, QStandardPaths, QSettings, QAbstractTableModel, QModelIndex
+from PySide6.QtCore import Qt, QThread, Signal, QTimer, QStandardPaths, QSettings, QAbstractTableModel, QModelIndex, QPersistentModelIndex
 from PySide6.QtGui import QShortcut, QKeySequence, QColor
-from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QLineEdit, QComboBox,
+from PySide6.QtWidgets import (QApplication, QMainWindow, QLabel, QLineEdit, QComboBox,
                                QSplitter, QTabWidget, QTreeWidget, QTreeWidgetItem, QFileDialog, QProgressBar, QCheckBox,
-                               QDoubleSpinBox, QSpinBox, QListWidget, QAbstractItemView, QTableView, QTextEdit, QMessageBox,
-                               QDialog, QVBoxLayout, QInputDialog, QMenu, QStyleFactory)
+                               QDoubleSpinBox, QListWidget, QAbstractItemView, QTableView, QTextEdit,
+                               QDialog, QVBoxLayout, QInputDialog, QMenu)
 from .. import __version__
 from ..domain.config import DEFAULTS
 from ..io.storage import Store, export
@@ -42,7 +42,7 @@ class Job(QThread):
             self.value = self.fn(self)
         except InterruptedError:
             pass
-        except Exception as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             self.error = str(exc) or type(exc).__name__
 
 
@@ -54,18 +54,18 @@ class Telemetry(QAbstractTableModel):
         self.head = ["Время, с", "Код", "A", "B", "Ветвь"] if events else [
             "Время, с", "Pitch", "Yaw", "Позиция XYZ"]
 
-    def rowCount(self, parent=QModelIndex()):
+    def rowCount(self, parent: QModelIndex | QPersistentModelIndex = QModelIndex()):
         return len(self.sim.data.events if self.events else self.sim.data.camera_angles[0])
 
-    def columnCount(self, parent=QModelIndex()):
+    def columnCount(self, parent: QModelIndex | QPersistentModelIndex = QModelIndex()):
         return len(self.head)
 
-    def headerData(self, i, orientation, role):
-        if role == Qt.DisplayRole:
-            return self.head[i] if orientation == Qt.Horizontal else str(i+1)
+    def headerData(self, i, orientation, role: int = Qt.ItemDataRole.DisplayRole):
+        if role == Qt.ItemDataRole.DisplayRole:
+            return self.head[i] if orientation == Qt.Orientation.Horizontal else str(i+1)
 
-    def data(self, index, role):
-        if role == Qt.DisplayRole and index.isValid():
+    def data(self, index, role: int = Qt.ItemDataRole.DisplayRole):
+        if role == Qt.ItemDataRole.DisplayRole and index.isValid():
             from ..render.simulation import interpolate
             i = index.row()
             if self.events:
@@ -81,8 +81,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("TRACE   /   Лаборатория визуального наведения")
         self.resize(1460, 860)
-        self.store = Store(root or Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)))
-        self.pref = QSettings(str(self.store.root/"settings.ini"), QSettings.IniFormat)
+        self.store = Store(root or Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)))
+        self.pref = QSettings(str(self.store.root/"settings.ini"), QSettings.Format.IniFormat)
         self.job = None
         self.calculating = False
         self.busy = False
@@ -96,12 +96,14 @@ class MainWindow(QMainWindow):
         self.presentation = None
         self.full = None
         self.last_debug = -1
-        self.config = DEFAULTS | json.loads(self.pref.value("config", "{}"))
+        self.runs = []
+        self.previous = 0.0
+        self.config = DEFAULTS | json.loads(str(self.pref.value("config", "{}")))
         # 1.0 saved its disabled default even if the user never touched the switch.
         if not self.pref.contains("flow_default_v2"):
             self.config["flow"] = True
         self.clock = QTimer(self)
-        self.clock.setTimerType(Qt.PreciseTimer)
+        self.clock.setTimerType(Qt.TimerType.PreciseTimer)
         self.clock.setInterval(16)
         self.clock.timeout.connect(self.advance)
         self.refreshes = deque(maxlen=90)
@@ -152,14 +154,14 @@ class MainWindow(QMainWindow):
         self.count = QLabel()
         col.addWidget(self.count)
         self.split.addWidget(self.left)
-        center, main = box()
+        center, main_layout = box()
         self.split.addWidget(center)
         self.reason = QLabel()
         self.reason.setWordWrap(True)
         self.reason.setProperty("muted", True)
-        main.addWidget(self.reason)
+        main_layout.addWidget(self.reason)
         self.tabs = QTabWidget()
-        main.addWidget(self.tabs, 1)
+        main_layout.addWidget(self.tabs, 1)
         self.scene, sc = box()
         self.tabs.addTab(self.scene, "Прохождение")
         self.panels = []
@@ -177,7 +179,7 @@ class MainWindow(QMainWindow):
             title.setStyleSheet(f"font-weight:bold;color:{color};letter-spacing:1px")
             ll.addWidget(title)
             label = QLabel()
-            label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             ll.addWidget(label, 1)
             ll.addWidget(button("⛶", lambda i=i: self.expand(i), "Развернуть или вернуть панель"))
             view = Viewport(color)
@@ -230,11 +232,11 @@ class MainWindow(QMainWindow):
         tl.addWidget(self.tele_type)
         tl.addWidget(self.telemetry)
         self.telemetry.doubleClicked.connect(lambda index: self.jump(
-            round(float(self.model.index(index.row(), 0).data())*120)))
+            round(float(index.siblingAtColumn(0).data())*120)))
         self.tabs.addTab(telemetry, "Телеметрия")
         history, hl = box()
         self.history = QListWidget()
-        self.history.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.history.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.history.itemDoubleClicked.connect(lambda *_: self.open_run())
         hl.addWidget(self.history)
         row, r = box(True)
@@ -253,7 +255,7 @@ class MainWindow(QMainWindow):
         bar.addWidget(actions)
         self.timeline = Timeline()
         self.timeline.seek.connect(self.seek)
-        main.addWidget(self.timeline)
+        main_layout.addWidget(self.timeline)
         controls, cl = box(True)
         self.start = button("Старт", self.play, "Пауза или продолжение · Space")
         self.start.setProperty("primary", True)
@@ -277,7 +279,7 @@ class MainWindow(QMainWindow):
         cl.addStretch()
         cl.addWidget(self.fast)
         cl.addWidget(self.repeat)
-        main.addWidget(controls)
+        main_layout.addWidget(controls)
         self.settings = Settings(self.store)
         self.settings.load(self.config)
         self.settings.applied.connect(self.apply)
@@ -304,8 +306,8 @@ class MainWindow(QMainWindow):
         if self.pref.contains("geometry"):
             self.restoreGeometry(self.pref.value("geometry"))
             self.split.restoreState(self.pref.value("split"))
-            self.left.setVisible(self.pref.value("left", True, type=bool))
-            self.settings.setVisible(self.pref.value("right", True, type=bool))
+            self.left.setVisible(bool(self.pref.value("left", True, type=bool)))
+            self.settings.setVisible(bool(self.pref.value("right", True, type=bool)))
         elif QApplication.primaryScreen().availableGeometry().width() <= 1400:
             self.settings.hide()
             self.resize(1260, 680)
@@ -315,7 +317,10 @@ class MainWindow(QMainWindow):
         w.setVisible(w.isHidden())
 
     def fullscreen(self):
-        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+        if self.isFullScreen():
+            self.showNormal()
+        else:
+            self.showFullScreen()
 
     def expand(self, i):
         self.full = i if self.full != i else None
@@ -345,6 +350,7 @@ class MainWindow(QMainWindow):
                                     1, 1, len(self.result["hits"]))
         if ok:
             from math import ceil
+            assert self.sim is not None
             self.jump(ceil(self.sim.kills[k-1][0]*120))
             self.aligned = round(self.result["hits"][k-1][1]*120)
             self.status.setText(f"Поражение №{k} · продолжение вернёт общую шкалу")
@@ -399,6 +405,8 @@ class MainWindow(QMainWindow):
 
     def finished(self):
         job = self.job
+        if job is None:
+            return
         self.job = None
         calc = self.calculating
         self.calculating = False
@@ -440,7 +448,7 @@ class MainWindow(QMainWindow):
                 job.progress.emit(round(100*i/len(records)), "Проверка данных · "+str(rec.task_name))
                 try:
                     catalog[rec.uuid] = (ReplaySimulation.load(rec), None, rec)
-                except Exception as exc:
+                except Exception as exc:  # pylint: disable=broad-exception-caught
                     catalog[rec.uuid] = (None, str(exc), rec)
             return catalog, warnings
         self.submit(worker, self.populate)
@@ -460,8 +468,8 @@ class MainWindow(QMainWindow):
             code = s.report.protocol if s else "Ошибка"
             desc = error if not s else s.report.reason
             item = QTreeWidgetItem(parent, [f"● {code}   {fmt(r.metadata.get('score'))}   ·   {uuid[:5]}"])
-            item.setData(0, Qt.UserRole, uuid)
-            item.setData(0, Qt.UserRole+1, level)
+            item.setData(0, Qt.ItemDataRole.UserRole, uuid)
+            item.setData(0, Qt.ItemDataRole.UserRole+1, level)
             item.setToolTip(0, f"{uuid}\n{desc}")
             item.setForeground(0, QColor([GREEN, "#ffd166", BLUE, "#ff647c"][level]))
             self.items[uuid] = item
@@ -483,12 +491,14 @@ class MainWindow(QMainWindow):
             s, _, r = self.catalog[uuid]
             idx = self.filterbox.currentIndex()
             show = self.search.text().lower() in (r.task_name+uuid+item.parent().text(0)).lower() and (
-                not idx or (idx <= 3 and s and s.report.protocol == self.filterbox.currentText()) or idx == 4+item.data(0, Qt.UserRole+1))
+                not idx or (idx <= 3 and s and s.report.protocol == self.filterbox.currentText()) or idx == 4+item.data(0, Qt.ItemDataRole.UserRole+1))
             item.setHidden(not show)
             n += int(bool(show))
         for i in range(self.library.topLevelItemCount()):
             group = self.library.topLevelItem(i)
-            group.setHidden(all(group.child(j).isHidden() for j in range(group.childCount())))
+            if group is not None:
+                children = (group.child(j) for j in range(group.childCount()))
+                group.setHidden(all(child is None or child.isHidden() for child in children))
         self.count.setText(f"Записи    {n} / {len(self.catalog)}")
 
     def select(self, item, *_):
@@ -498,7 +508,7 @@ class MainWindow(QMainWindow):
             item = next((item.child(j) for j in range(item.childCount()) if not item.child(j).isHidden()), None)
             if not item:
                 return
-        key = item.data(0, Qt.UserRole)
+        key = item.data(0, Qt.ItemDataRole.UserRole)
         self.pref.setValue("last", key)
         self.pause()
         self.config = self.settings.values()
@@ -647,6 +657,7 @@ class MainWindow(QMainWindow):
     def complete(self, payload):
         self.result, self.data = payload
         self.at.setMaximum(self.timeline.limit/120)
+        assert self.sim is not None
         self.analysis.directions = {"Human": np.array([self.sim.aim(i/120) for i in range(7200)]).T,
                                     "Human-like": np.array([f["aim"] for f in self.frames]).T}
         self.analysis.set_result(self.result, self.data)
@@ -674,7 +685,7 @@ class MainWindow(QMainWindow):
         sim = self.sim
         self.reset_run()
 
-        def worker(job):
+        def worker(_job):
             frames = self.store.frames(i)
             return frames, series(sim, frames)
 
@@ -727,18 +738,18 @@ class MainWindow(QMainWindow):
             if self.settings.values() != c:
                 raise ValueError("Недопустимые параметры")
             self.apply(self.settings.values())
-        except Exception as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             self.settings.load(self.config)
             self.status.setText(str(exc))
 
     def export_run(self):
-        if not self.result or self.busy:
+        if self.sim is None or not self.result or self.busy:
             self.status.setText("Для экспорта откройте завершённый эксперимент")
             return
         path, _ = QFileDialog.getSaveFileName(
             self, "Отчёт, конфигурация и такты", f"TRACE-{self.sim.name}.json", "JSON (*.json)")
         if path:
-            def worker(job):
+            def worker(_job):
                 export(path, self.result, self.frames, self.data)
                 return path
             self.pause()
@@ -822,6 +833,7 @@ class MainWindow(QMainWindow):
 
     def model_balls(self, k):
         s = self.sim
+        assert s is not None
         pool = self.frames[k]["pool"]
         if s.report.protocol == "WORK":
             return s.balls(k/120, pool)

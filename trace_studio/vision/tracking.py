@@ -30,8 +30,8 @@ def optical_flow(before, after, tracks):
     for tr in tracks:
         x, y, w, h = tr["box"]
         points.extend([(x, y+h/2), (x+w, y+h/2), (x+w/2, y), (x+w/2, y+h)])
-    a = np.float32(points)
-    opts = dict(winSize=(15, 15), maxLevel=2, criteria=(cv.TERM_CRITERIA_COUNT | cv.TERM_CRITERIA_EPS, 12, .02))
+    a = np.asarray(points, dtype=np.float32)
+    opts: dict = dict(winSize=(15, 15), maxLevel=2, criteria=(cv.TERM_CRITERIA_COUNT | cv.TERM_CRITERIA_EPS, 12, .02))
     b, ok, _ = cv.calcOpticalFlowPyrLK(before, after, a, None, **opts)
     check, back, _ = cv.calcOpticalFlowPyrLK(after, before, b, None, **opts)
     valid = (ok[:, 0]*back[:, 0] > 0) & (np.linalg.norm(a-check, axis=1) < 1)
@@ -47,7 +47,7 @@ def optical_flow(before, after, tracks):
 class Tracker:
     def __init__(self, c):
         self.c = c
-        self.tracks = []
+        self.tracks: list[dict] = []
         self.serial = 0
         self.previous = None
         self.filters = {}
@@ -76,7 +76,7 @@ class Tracker:
         start = perf_counter()
         f = focal(c["fov"])
         basis = axes(*aim)
-        coords = [unproject(*d["centroid"], basis, f) for d in det]
+        coords = [unproject(d["centroid"][0], d["centroid"][1], basis, f) for d in det]
         old = [a for a in self.tracks if t-a["last"] <= max(1/60+1e-8, c["tracking_loss_ms"]/1000)]
         flow = {}
         if c["flow"]:
@@ -89,7 +89,8 @@ class Tracker:
         for a in old:
             if a["id"] in flow:
                 off = flow[a["id"]]
-                p = unproject(*(x+y for x, y in zip(a["centroid"], off)), basis, f)
+                x, y = a["centroid"]
+                p = unproject(x+off[0], y+off[1], basis, f)
                 estimate = advance(a["pos"], a["vel"], t-a["last"])
                 # Similar contours can exchange positions while both LK passes
                 # report zero motion. In a shared patch, prefer a consistent
@@ -110,7 +111,7 @@ class Tracker:
         paired = {j: old[i] for i, j in match([[hypot(*delta(p, q)) for p in coords] for q in expected], 4.)}
         live = []
         for j, (d, p) in enumerate(zip(det, coords)):
-            prev = paired.get(j)
+            prev: dict | None = paired.get(j)
             if prev is None:
                 self.serial += 1
                 prev = dict(id=self.serial, first=t, last=t, pos=p, vel=(0., 0.))

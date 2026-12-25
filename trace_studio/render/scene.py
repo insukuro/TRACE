@@ -1,5 +1,6 @@
 """Two independent Qt viewports. GPU resources belong to the widget context."""
 import os
+from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt, QRectF, QPointF, Signal
 from PySide6.QtGui import QImage, QPainter, QColor, QPen
 from PySide6.QtWidgets import QWidget
@@ -39,7 +40,10 @@ def debug_frames(balls, snap, c, tick):
 
 
 CPU = os.getenv("TRACE_CPU") == "1" or os.getenv("QT_QPA_PLATFORM") in ("offscreen", "minimal")
-Base = QWidget if CPU else QOpenGLWidget
+if TYPE_CHECKING:
+    Base = QOpenGLWidget
+else:
+    Base = QWidget if CPU else QOpenGLWidget
 
 VERT = """#version 330
 out vec2 uv;
@@ -106,7 +110,7 @@ class Viewport(Base):
             self.mode = None
             self.gpu = True
             self.context().aboutToBeDestroyed.connect(self.release)
-        except Exception as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             self.setToolTip(f"CPU · {exc}")
 
     def release(self):
@@ -138,10 +142,11 @@ class Viewport(Base):
             p = QPainter(self)
             p.fillRect(self.rect(), QColor("#0B0F16"))
             p.setPen(QColor("#8194ab"))
-            p.drawText(self.rect(), Qt.AlignCenter, "Нет кадра")
+            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Нет кадра")
             p.end()
             return
         balls, aim, c, snap, trail, layers, marker = self.data
+        layer = None
         basis = axes(*aim)
         f = focal(c["fov"])
         if self.gpu and len(balls) <= 128:
@@ -153,7 +158,7 @@ class Viewport(Base):
             ctx.disable(moderngl.DEPTH_TEST | moderngl.BLEND | moderngl.CULL_FACE)
             ctx.clear(.043, .059, .086)
             d = self.devicePixelRatioF()
-            ctx.viewport = tuple(round(a*d) for a in (x, y, W*scale, H*scale))
+            ctx.viewport = (round(x*d), round(y*d), round(W*scale*d), round(H*scale*d))
             if self.mode != c["background"]:
                 self.mode = c["background"]
                 self.tex.write(background(self.mode).tobytes())
@@ -164,8 +169,8 @@ class Viewport(Base):
             pr["f"] = f
             pr["balls"] = [(*(dot(v, a) for a in basis), r)
                            for _, v, r in balls]+[(0., 0., 0., 0.)]*(128-len(balls))
-            layer = QImage(W, H, QImage.Format_RGBA8888)
-            layer.fill(Qt.transparent)
+            layer = QImage(W, H, QImage.Format.Format_RGBA8888)
+            layer.fill(Qt.GlobalColor.transparent)
             p = QPainter(layer)
         else:
             p = QPainter(self)
@@ -174,7 +179,7 @@ class Viewport(Base):
             p.translate(x, y)
             p.scale(scale, scale)
         p.setClipRect(0, 0, W, H)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         center = QPointF(W/2, H/2)
 
         def point(a):
@@ -194,7 +199,7 @@ class Viewport(Base):
         if snap:
             if "План" in layers:
                 last = center
-                p.setPen(QPen(QColor("#ffd166"), 1.4, Qt.DashLine))
+                p.setPen(QPen(QColor("#ffd166"), 1.4, Qt.PenStyle.DashLine))
                 for a in snap["route"]:
                     dest = point(a)
                     if dest:
@@ -218,10 +223,10 @@ class Viewport(Base):
                         p.drawLine(center, v)
                     pred = point(tr["future"])
                     if pred and "Прогноз" in layers and c["predict"]:
-                        p.setPen(Qt.NoPen)
+                        p.setPen(Qt.PenStyle.NoPen)
                         p.setBrush(QColor(255, 209, 102, 120))
                         p.drawEllipse(pred, 4, 4)
-                        p.setBrush(Qt.NoBrush)
+                        p.setBrush(Qt.BrushStyle.NoBrush)
         if marker is not None and "События" in layers:
             p.setPen(QPen(QColor("#3ddc97" if marker else "#ff647c"), 2))
             p.drawEllipse(center, 9, 9)
@@ -229,7 +234,9 @@ class Viewport(Base):
         p.drawLine(315, 180, 325, 180)
         p.drawLine(320, 175, 320, 185)
         p.end()
-        if self.gpu and len(balls) <= 128:
+        if layer is not None:
+            ctx = self.ctx
+            d = self.devicePixelRatioF()
             self.overlay.write(layer.constBits())
             self.overlay.use(1)
             self.vao.render(vertices=3)

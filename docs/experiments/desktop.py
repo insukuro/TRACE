@@ -14,7 +14,7 @@ def main():
             while w.busy:
                 app.processEvents()
                 time.sleep(.003)
-        w.setAttribute(Qt.WA_ShowWithoutActivating,True)
+        w.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating,True)
         w.resize(1366,720)
         w.move(-1300,0)
         w.settings.hide()

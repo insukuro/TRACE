@@ -128,7 +128,7 @@ class Experiment:
             self.reactions.append((t, 1000*(self.motor.ready-t)))
             self.transitions.append(dict(start=t, track=target, reaction_ms=self.reactions[-1][1], attempts=0))
         self.last_target = target
-        snap = dict(aim=aim, state=self.motor.state, pool=list(self.pool) if work else [i for i, _, _ in balls],
+        snap: dict = dict(aim=aim, state=self.motor.state, pool=list(self.pool) if work else [i for i, _, _ in balls],
                     tracks=self.current, route=list(self.motor.route), target=target,
                     valid=bool(human), human_error=he, model_error=me, human_in=bool(hi), model_in=bool(mi),
                     selected_in=self.observed.get(target) in mi, latency=self.latency if fresh else None)
@@ -155,7 +155,7 @@ class Experiment:
         self.frames.append(snap)
         self.done = len(self.frames) >= self.limit or (work and len(self.hits) == len(sim.kills))
 
-    def result(self):
+    def result(self) -> dict:
         s = self.sim
         f = self.frames
         mode = self.mode

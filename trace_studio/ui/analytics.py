@@ -1,7 +1,9 @@
+from typing import Any
+
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QDialog, QTableWidget, QTableWidgetItem, QAbstractItemView, QWidget, QVBoxLayout, QLabel, QComboBox, QFileDialog, QSplitter, QTextEdit
+from PySide6.QtWidgets import QDialog, QWidget, QVBoxLayout, QLabel, QComboBox, QFileDialog, QSplitter, QTextEdit
 from .widgets import box, button, table, BLUE, GREEN
 from ..render.simulation import assess, axes, ray_angle
 
@@ -55,10 +57,13 @@ def fmt(v):
 
 
 class Analysis(QWidget):
+    directions: dict[str, np.ndarray]
+    graph: Any
     jump = Signal(int)
 
     def __init__(self):
         super().__init__()
+        self.report = {}
         self.layout_ = QVBoxLayout(self)
         self.title = QLabel("После расчёта здесь появятся метрики и графики")
         self.title.setWordWrap(True)
@@ -86,14 +91,14 @@ class Analysis(QWidget):
         self.graph.scene().sigMouseClicked.connect(lambda ev: self.jump.emit(self.position(ev.scenePos())))
         self.layout_.addWidget(self.graph, 3)
         self.data = {}
-        self.cursor = pg.InfiniteLine(angle=90, pen="#aabbcc")
+        self.time_cursor = pg.InfiniteLine(angle=90, pen="#aabbcc")
 
     def position(self, pos):
         return max(0, round(self.graph.getPlotItem().vb.mapSceneToView(pos).x()*120))
 
     def hover(self, pos):
         k = self.position(pos)
-        self.cursor.setPos(k/120)
+        self.time_cursor.setPos(k/120)
         vals = [fmt(v[k]) for name, v in self.data.items() if name.endswith(
             "· "+self.choice.currentText()) and k < len(v) and np.isfinite(v[k])]
         self.value.setText(f"{k/120:.3f} с    "+"  /  ".join(vals))
@@ -105,7 +110,10 @@ class Analysis(QWidget):
 
     def set_result(self, r, data):
         while self.top.count():
-            self.top.widget(0).setParent(None)
+            widget = self.top.widget(0)
+            if widget is None:
+                break
+            widget.setParent(None)
         self.report = r
         self.window_button.setVisible(bool(r.get("windows")))
         self.title.setText(
@@ -183,7 +191,7 @@ class Analysis(QWidget):
         dialog = QDialog(self)
         dialog.resize(900, 480)
         dialog.setWindowTitle("Средняя ошибка по направлению камеры · градусы")
-        plot = pg.GraphicsLayoutWidget()
+        plot: Any = pg.GraphicsLayoutWidget()
         QVBoxLayout(dialog).addWidget(plot)
         maps = []
         for name in ("Human", "Human-like"):
@@ -216,5 +224,5 @@ class Analysis(QWidget):
                 i = np.flatnonzero(np.isfinite(v))
                 self.graph.plot(i/120, v[i], pen=pg.mkPen(BLUE if name.startswith("Human ·")
                                 else GREEN, width=1.5), name=name.split(" ·")[0])
-        self.graph.addItem(self.cursor)
+        self.graph.addItem(self.time_cursor)
         self.graph.enableAutoRange()

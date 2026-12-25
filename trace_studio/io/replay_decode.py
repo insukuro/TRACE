@@ -3,6 +3,9 @@ from dataclasses import dataclass
 from .audited_decoder import AuditedReader, AuditedDecodeError as DecodeError
 
 
+__all__ = ["DecodeError", "ReplayTelemetry", "decode_avro", "pair"]
+
+
 def pair(data, position):
     r = AuditedReader(data)
     r.position = position

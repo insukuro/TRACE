@@ -51,10 +51,10 @@ def box(horizontal=False):
 def table(head, rows):
     w = QTableWidget(len(rows), len(head))
     w.setHorizontalHeaderLabels(head)
-    w.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    w.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     w.verticalHeader().hide()
-    w.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-    w.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+    w.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    w.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
     for i, row in enumerate(rows):
         for j, value in enumerate(row):
             item = QTableWidgetItem(str(value))
@@ -97,7 +97,7 @@ class Settings(QWidget):
                     w = QDoubleSpinBox() if isinstance(d, float) else QSpinBox()
                     w.setRange(info[2], info[3])
                     w.setSuffix(info[4])
-                    if isinstance(d, float):
+                    if isinstance(w, QDoubleSpinBox):
                         w.setSingleStep(.05 if d <= 1 else 1)
                 w.setToolTip(info[-1])
                 text.setToolTip(info[-1])
@@ -166,7 +166,7 @@ class Timeline(QWidget):
         self.limit = 7200
         self.tick = 0
         self.events = [[], []]
-        self.cache = [None, None]
+        self.cache: list[tuple | None] = [None, None]
         self.setToolTip("Сверху Human, снизу Human-like. Красные отметки — промахи")
 
     def paintEvent(self, event):
@@ -180,15 +180,15 @@ class Timeline(QWidget):
             old = self.cache[i]
             if old is None or old[0] is not events or old[1] != unit:
                 marks = QPixmap(self.width(), 10)
-                marks.fill(Qt.transparent)
+                marks.fill(Qt.GlobalColor.transparent)
                 painter = QPainter(marks)
                 color = QColor(GREEN if i else BLUE)
                 miss = QColor("#ff647c")
                 for t, hit in events:
                     painter.fillRect(round(t*120*unit), 0, 2, 10, color if hit else miss)
                 painter.end()
-                self.cache[i] = (events, unit, marks)
-            p.drawPixmap(0, y, self.cache[i][2])
+                old = self.cache[i] = (events, unit, marks)
+            p.drawPixmap(0, y, old[2])
         p.fillRect(int(self.tick*unit), 0, 2, 34, QColor("white"))
         p.end()
 
@@ -202,8 +202,8 @@ class ImageLabel(QLabel):
     def __init__(self):
         super().__init__("Ожидание кадра")
         self.setMinimumSize(90, 60)
-        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-        self.setAlignment(Qt.AlignCenter)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setMouseTracking(True)
         self.img = None
 
@@ -218,7 +218,7 @@ class ImageLabel(QLabel):
     def fit(self):
         if self.img:
             self.setPixmap(QPixmap.fromImage(self.img).scaled(
-                self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                self.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
     def resizeEvent(self, event):
         self.fit()
@@ -229,7 +229,9 @@ class ImageLabel(QLabel):
             x, y = [int((z-(s-a)/2)*b/max(1, a)) for z, s, a, b in zip(event.position().toTuple(),
                                                                        self.size().toTuple(), pix.size().toTuple(), self.img.size().toTuple())]
             if self.img.valid(x, y):
-                self.setToolTip(f"{x} × {y}   RGB {self.img.pixelColor(x, y).getRgb()[:3]}")
+                color = self.img.pixelColor(x, y)
+                rgb = (color.red(), color.green(), color.blue())
+                self.setToolTip(f"{x} × {y}   RGB {rgb}")
 
     def mouseDoubleClickEvent(self, event):
         if self.img:
@@ -242,7 +244,7 @@ class ImageLabel(QLabel):
 
             def save():
                 path, _ = QFileDialog.getSaveFileName(dialog, "Сохранить кадр", "frame.png", "PNG (*.png)")
-                if path:
+                if path and large.img is not None:
                     large.img.save(path)
             layout.addWidget(button("Сохранить PNG", save))
             dialog.exec()

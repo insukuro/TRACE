@@ -19,8 +19,8 @@ ROOT = Path(__file__).parents[1]
 PLAYLIST = next(ROOT.glob("*Playlist.json"))
 
 
-@pytest.fixture(scope="module")
-def sims():
+@pytest.fixture(scope="module", name="sims")
+def replay_simulations():
     cv2.setNumThreads(3)
     return [ReplaySimulation.load(r) for r in load_dataset(ROOT/"replays.zip", PLAYLIST).records]
 
@@ -155,6 +155,8 @@ def test_crossing_motion_and_boundaries():
     c = DEFAULTS | {"periphery": False, "morph": False}
     tracker = Tracker(c)
     motor = Motor(c, False)
+    first = None
+    visible = []
     for k in range(10):
         x = -.9+.2*k
         rgb = render([(8, (x, 0, 10), .07), (9, (-x, 0, 10), .07)], (0, 0), c)

@@ -1,3 +1,4 @@
+from PySide6.QtWidgets import QDialog
 from reproduce import *
 from trace_studio.ui.app import MainWindow,QApplication,STYLE,Qt,QTimer,__version__
 import tempfile,dataclasses
@@ -6,7 +7,7 @@ app.setStyle('Fusion')
 app.setStyleSheet(STYLE)
 tmp=tempfile.TemporaryDirectory()
 w=MainWindow(tmp.name)
-w.setAttribute(Qt.WA_ShowWithoutActivating,True)
+w.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating,True)
 w.resize(1600,900)
 w.move(-3000,0)
 w.settings.hide()
@@ -30,6 +31,7 @@ wait()
 def select(i):
  w.library.setCurrentItem(w.items[f'R{i:02}'])
  wait()
+ assert w.sim is not None
  print(w.sim.name,len(w.frames),flush=True)
 def shot(name,t,tab=0,widget=None):
  w.tabs.setCurrentIndex(tab)
@@ -58,6 +60,7 @@ def heat():
  d=app.activeModalWidget()
  if d:
     d.grab().save(str(out/'16_heat.png'))
+    assert isinstance(d, QDialog)
     d.accept()
 QTimer.singleShot(500,heat)
 w.analysis.heat()

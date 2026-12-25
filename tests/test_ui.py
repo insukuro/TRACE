@@ -1,9 +1,7 @@
 """Exercise the real widget tree against an isolated, temporary library."""
-import os
 import time
 from pathlib import Path
 import cv2
-import pytest
 
 
 def test_import_experiment_pause_history(tmp_path, monkeypatch):
@@ -11,11 +9,12 @@ def test_import_experiment_pause_history(tmp_path, monkeypatch):
     monkeypatch.setenv("TRACE_CPU", "1")
     from trace_studio.ui.app import MainWindow, QApplication, STYLE
     app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
     app.setStyleSheet(STYLE)
     cv2.setNumThreads(1)
     import json
     from trace_studio.ui.app import QSettings, DEFAULTS
-    pref = QSettings(str(tmp_path/"settings.ini"), QSettings.IniFormat)
+    pref = QSettings(str(tmp_path/"settings.ini"), QSettings.Format.IniFormat)
     pref.setValue("config", json.dumps(DEFAULTS | {"flow": False}))
     pref.sync()
     w = MainWindow(tmp_path)
@@ -43,6 +42,7 @@ def test_import_experiment_pause_history(tmp_path, monkeypatch):
         w.calculate(False)
         settle()
         assert len(w.frames) == 120, w.status.text()
+        assert w.result is not None
         assert w.result["status"] == "DNF"
         w.tabs.setCurrentIndex(1)
         w.seek(30)
@@ -57,6 +57,7 @@ def test_import_experiment_pause_history(tmp_path, monkeypatch):
         w.open_run()
         settle()
         assert tuple(w.frames[10]["aim"]) == before
+        assert w.result is not None
         assert w.result["config"]["flow"]
         w.jump(1)
         w.play()
@@ -65,6 +66,7 @@ def test_import_experiment_pause_history(tmp_path, monkeypatch):
         w.settings.set_value("flow", False)
         w.calculate(False)
         settle()
+        assert w.result is not None
         assert not w.result["config"]["flow"]
         w.tabs.setCurrentIndex(1)
         w.seek(30)

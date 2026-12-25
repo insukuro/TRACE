@@ -11,8 +11,8 @@ class AuditedDecodeError(Exception):
 
 @dataclass
 class AuditedReplay:
-    camera_position: object
-    camera_angles: object
+    camera_position: tuple[list[float], list[tuple[float, float, float]]]
+    camera_angles: tuple[list[float], list[tuple[float, float, float]]]
     objects: list[dict]
     events: list[tuple[float, int, int, int, int, bytes | None]]
     tail_bytes: int
@@ -45,7 +45,7 @@ class AuditedReader:
         if count < 0 or self.position + count * 4 * dimensions > len(self.data):
             raise AuditedDecodeError("invalid float array length")
         fmt = "<" + ("f" if dimensions == 1 else str(dimensions) + "f")
-        result = [struct.unpack_from(fmt, self.data, self.position + i * 4 * dimensions)
+        result: list = [struct.unpack_from(fmt, self.data, self.position + i * 4 * dimensions)
                   for i in range(count)]
         if not all(math.isfinite(x) for row in result for x in row):
             raise AuditedDecodeError("nonfinite float")
@@ -56,7 +56,7 @@ class AuditedReader:
             raise AuditedDecodeError("missing array terminator")
         return result
 
-    def pair(self):
+    def pair(self) -> tuple[list[float], list[tuple[float, float, float]]]:
         times = self.float_array()
         values = self.float_array(3)
         if len(times) != len(values):

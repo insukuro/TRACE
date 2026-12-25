@@ -29,7 +29,7 @@ def preprocess(rgb, c, tick):
     return image
 
 
-def hsv_detections(frame, lower, upper, morph=True, area_min=1, brightness=None):
+def hsv_detections(frame, lower, upper, morph=True, area_min=1, brightness=None) -> tuple[np.ndarray, list[dict]]:
     if brightness is None:
         hsv = cv.cvtColor(frame, cv.COLOR_RGB2HSV)
         if lower[0] <= upper[0]:

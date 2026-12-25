@@ -34,11 +34,11 @@ LIMIT = 64 * 1024**2
 TOTAL = 512 * 1024**2
 
 
-def check_entries(entries):
-    if len(entries) > 4096 or sum(n for _, n in entries) > TOTAL:
+def check_entries(items):
+    if len(items) > 4096 or sum(n for _, n in items) > TOTAL:
         raise DatasetError("Превышен лимит набора")
     seen = set()
-    for name, n in entries:
+    for name, n in items:
         if n > LIMIT or n < 0 or Path(name).anchor or ".." in Path(name).parts:
             raise DatasetError(f"Недопустимый путь или размер {name}")
         key = Path(name).name.lower()

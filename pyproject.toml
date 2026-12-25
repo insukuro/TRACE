@@ -18,3 +18,19 @@ include = ["trace_studio*"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.pylint.main]
+extension-pkg-allow-list = ["PySide6"]
+
+[tool.pylint.typecheck]
+# Native module exports and Qt signals are resolved at runtime.
+generated-members = ["cv2[.].*", "cv[.].*", "moderngl.DEPTH_TEST", "moderngl.BLEND", "moderngl.CULL_FACE", "connect"]
+
+[tool.pylint.classes]
+defining-attr-methods = [
+    "__init__", "__new__", "setUp", "__post_init__", "initializeGL",
+    "observe", "plan", "populate", "reset_run", "submit", "play", "tele",
+]
+
+[tool.pylint.variables]
+ignored-argument-names = "^(_.*|event|parent)$"

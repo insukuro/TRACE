@@ -1,7 +1,7 @@
 """World coordinates use Unity pitch/yaw in degrees. Times are global seconds."""
 from bisect import bisect_right
 from dataclasses import dataclass
-from math import *
+from math import atan2, cos, degrees, dist, hypot, radians, sin, sqrt
 from ..io.audited_decoder import AuditedReader, AuditedDecodeError
 from ..evaluation.protocols import SCENARIOS, classify_protocol, ProtocolResult
 
@@ -133,6 +133,8 @@ class ReplaySimulation:
         return cls(record.avro_data, record.metadata["duration"], record)
 
     def validate(self):
+        if self.record is None:
+            raise ValueError("Missing replay record")
         m = self.record.metadata
         if (m["analyticsVersion"], m["appVersion"], m["taskVersion"]) != ("2.1.0", "v2.1.5", None):
             return ProtocolResult("replay_only", False, "Непроверенная версия записи")

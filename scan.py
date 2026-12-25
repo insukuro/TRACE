@@ -9,6 +9,9 @@ J = {j['taskId']: (f[:-5], j) for f in z.namelist()
      if f.endswith('.json') for j in [json.loads(z.read(f))]}
 
 
+p = 0
+
+
 def num():
     global p
     x = k = 0

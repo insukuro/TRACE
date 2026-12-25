@@ -1,6 +1,7 @@
 """Perspective sphere rasterizer. All overlays live in the display layer."""
 from functools import lru_cache
-from math import *
+from typing import Literal, overload
+from math import ceil, floor, pi, radians, tan
 import numpy as np
 import cv2
 from .simulation import axes, angle, dot
@@ -49,6 +50,14 @@ def clean_background(mode, aim, f):
     return rgb
 
 
+@overload
+def render(balls, aim, cfg, truth: Literal[False] = False) -> np.ndarray: ...
+
+
+@overload
+def render(balls, aim, cfg, truth: Literal[True]) -> tuple[np.ndarray, dict]: ...
+
+
 def render(balls, aim, cfg, truth=False):
     basis = axes(*aim)
     f = focal(cfg["fov"])
@@ -61,7 +70,10 @@ def render(balls, aim, cfg, truth=False):
         x, y, z = [dot(a, v) for a in basis]
         if z <= r:
             continue
-        cx, cy = project(v, basis, f)
+        point = project(v, basis, f)
+        if point is None:
+            continue
+        cx, cy = point
         rad = f*r/(z-r)*(1+max(abs(x), abs(y))/z)
         l, u = max(0, floor(cx-rad)), max(0, floor(cy-rad))
         h, b = min(W, ceil(cx+rad+1)), min(H, ceil(cy+rad+1))
@@ -84,10 +96,10 @@ def render(balls, aim, cfg, truth=False):
             local[mask] = dist[mask]
         shade = .70+.30*root[mask]/(r*np.sqrt(a[mask]))
         rgb[u:b, l:h][mask] = (shade[:, None]*color).clip(0, 255)
-        if truth:
+        if labels is not None:
             labels[u:b, l:h][mask] = i
             centers[i] = (cx, cy, f*r/z)
-    if truth:
+    if labels is not None:
         return rgb, {i: p for i, p in centers.items() if (labels == i).any()}
     return rgb
 
