@@ -11,6 +11,7 @@ geometry.csv
 *.sqlite*
 *.ini
 *.pyc
+CODE_GUIDE.md
 ui-*.png
 *.png
 *.deck

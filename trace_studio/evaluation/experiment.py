@@ -73,6 +73,8 @@ class Experiment:
         self.current = []
         self.mask = None
 
+    # На такте CV получаем изображение с камеры модели и обновляем self.current и self.mask.
+    # Эталонные цели visible нужны для оценки качества трекинга и смен ID.
     def observe(self, balls, tick):
         start = perf_counter()
         rgb, visible = render(balls, self.motor.aim, self.c, True)
@@ -114,6 +116,7 @@ class Experiment:
                 for i, _, _ in human:
                     self.windows_end[i] = t
         aim = self.motor.aim
+        # Физика и контроллер работают на 120 Гц, камера обновляется через такт на 60 Гц.
         fresh = k % 2 == 0
         if fresh:
             self.observe(balls, k)
@@ -122,6 +125,8 @@ class Experiment:
         if self.mode == "WINDOWS":
             for i in mi:
                 self.contacts.setdefault(i, t-sim.tracks[i].start)
+        # Motor получает наблюдения и маску. Его ответ — команда выстрела.
+        # mi хранит цели под прицелом до обновления углов для следующего такта.
         fire = self.motor.tick(t, self.current, self.mask, fresh)
         target = self.motor.target
         if target and target != self.last_target:
